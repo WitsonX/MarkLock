@@ -72,8 +72,8 @@ jobs:
 
           macOS：把 zip 解压后拖到「应用程序」或直接放在任意目录；未做 Apple 公证，首次打开仍需在「系统设置 → 隐私与安全性」点「仍要打开」。
           Windows：解压后直接运行 \`MarkLock.exe\`，需要系统已装有 WebView2 运行时（Win 11 与更新过的 Win 10 自带）。
-          Linux：AppImage 先 \`chmod +x\` 再运行；没装 FUSE 的系统会提示挂载失败，装一下 \`libfuse2\`，或改成 \`--appimage-extract\` 解包后跑 \`squashfs-root/AppRun\`。Linux 上不提供「导出 PDF」，全局热键只在 X11 会话生效。
-          macOS builds are ad-hoc signed and never notarized, so Gatekeeper asks once; on Windows the extracted exe needs the WebView2 runtime, which current Windows 11 / updated 10 already ship. On Linux, \`chmod +x\` the AppImage first; systems without FUSE need \`libfuse2\` (or \`--appimage-extract\` and launch \`squashfs-root/AppRun\`). PDF export is not offered on Linux and the global hotkey only works in X11 sessions.
+          Linux：AppImage 先 \`chmod +x\` 再运行；没装 FUSE 的系统会提示挂载失败，装一下 \`libfuse2\`，或改成 \`--appimage-extract\` 解包后跑 \`squashfs-root/AppRun\`。按 \`uname -m\` 选包：\`x86_64\` 用 x64，\`aarch64\` 用 ARM64，架构不符会报「可执行文件格式错误」。Linux 上不提供「导出 PDF」，全局热键只在 X11 会话生效。
+          macOS builds are ad-hoc signed and never notarized, so Gatekeeper asks once; on Windows the extracted exe needs the WebView2 runtime, which current Windows 11 / updated 10 already ship. On Linux, \`chmod +x\` the AppImage first; systems without FUSE need \`libfuse2\` (or \`--appimage-extract\` and launch \`squashfs-root/AppRun\`). Pick the package matching \`uname -m\`: \`x86_64\` → x64, \`aarch64\` → ARM64 — the wrong architecture fails with "Exec format error". PDF export is not offered on Linux and the global hotkey only works in X11 sessions.
 
           ## 下载 / Downloads
 
@@ -83,6 +83,7 @@ jobs:
           | macOS（Intel） | \`MarkLock_Canary_macOS_x64.zip\` |
           | Windows x64 | \`MarkLock_Canary_Windows_x64.zip\` |
           | Linux x64 | \`MarkLock_Canary_Linux_x64.AppImage\` |
+          | Linux ARM64 | \`MarkLock_Canary_Linux_ARM64.AppImage\` |
 
           「关于」窗口里会显示 \`Canary <commit>\`，正式版不显示这一段。
           The About card shows \`Canary <commit>\`; stable builds show nothing extra.
@@ -215,10 +216,22 @@ jobs:
         run: gh release upload canary "MarkLock_Canary_Windows_x64.zip" --clobber
 
   linux:
-    name: Portable Linux (x64)
+    name: Portable Linux (${{ matrix.label }})
     needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: x64
+            platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset: MarkLock_Canary_Linux_x64.AppImage
+          - label: ARM64
+            platform: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            asset: MarkLock_Canary_Linux_ARM64.AppImage
     # 固定 22.04 而非 latest：AppImage 里的 glibc 下限 2.35，能在 22.04 及以上跑
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.platform }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -241,10 +254,10 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-          key: x86_64-unknown-linux-gnu-canary
+          key: ${{ matrix.target }}-canary
 
       - name: Add Rust target
-        run: rustup target add x86_64-unknown-linux-gnu
+        run: rustup target add ${{ matrix.target }}
 
       - name: Install npm dependencies
         run: npm ci
@@ -252,7 +265,7 @@ jobs:
       - name: Build AppImage
         env:
           MARKLOCK_BUILD: ${{ needs.prepare.outputs.stamp }}
-        run: npx tauri build --target x86_64-unknown-linux-gnu --bundles appimage
+        run: npx tauri build --target ${{ matrix.target }} --bundles appimage
 
       - name: Verify build stamp injected
         shell: bash
@@ -268,13 +281,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          src=$(ls src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage)
-          cp "$src" MarkLock_Canary_Linux_x64.AppImage
-          chmod +x MarkLock_Canary_Linux_x64.AppImage
-          ls -lh MarkLock_Canary_Linux_x64.AppImage
+          src=$(ls src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage)
+          cp "$src" "${{ matrix.asset }}"
+          chmod +x "${{ matrix.asset }}"
+          ls -lh "${{ matrix.asset }}"
 
       - name: Attach to canary release
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload canary "MarkLock_Canary_Linux_x64.AppImage" --clobber
+        run: gh release upload canary "${{ matrix.asset }}" --clobber

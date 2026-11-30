@@ -267,7 +267,7 @@ MarkLock/
 │       └── assets.rs       # 资源与文件关联
 ├── scripts/                # gen-filetype-icons / gen-win-appicon / dev-vite.mjs
 ├── doc/                    # 本文档、ARCHITECTURE.md、ui-prototype/、screenshots/
-└── .github/workflows/      # release.yml（四平台）/ release-win-offline.yml（离线包）/ canary.yml（绿色版）
+└── .github/workflows/      # release.yml（mac 双 arch + Win + Linux 双 arch）/ release-win-offline.yml（离线包）/ canary.yml（绿色版）
 ```
 
 ## 便携便签的实现
@@ -338,8 +338,8 @@ cargo check        # 编译检查
 
 ### 打包与发布
 
-- `.github/workflows/release.yml`：`v*` tag 或手动 dispatch 触发，先跑 `cargo test --lib`，再并行构建 macOS aarch64 / macOS x86_64 / Windows x64 / Linux x64 安装包（`tauri-action`），产出**草稿** release。Linux 那行固定 `ubuntu-22.04`（不用 `ubuntu-latest`）：`deb` / `AppImage` 产物的 glibc 下限跟着 runner 走，24.04 编出来的包在老发行版上装不上；Linux 专属步骤先 apt 装 `libwebkit2gtk-4.1-dev` / `libgtk-3-dev` / `libayatana-appindicator3-dev` / `librsvg2-dev` / `libxdo-dev` / `libssl-dev` / `pkg-config` / `patchelf` / `libfuse2`，用 `if: runner.os == 'Linux'` 隔离，不影响 mac / Win 两行。`tauri-action` 按矩阵里的 `bundles` 传 `--bundles`，Linux 取 `deb,appimage`。
-- `.github/workflows/canary.yml`：推到 master 即触发，把 `canary` 标签强推到最新提交、在一个固定 prerelease 上滚动上传绿色版（macOS 两个 arch 的 `.app` zip、Windows 裸 exe zip、Linux 单文件 AppImage）。AppImage 的产物名带版本号，上传前复制成固定的 `MarkLock_Canary_Linux_x64.AppImage` 才能 `--clobber` 覆盖；`MARKLOCK_BUILD` 构建号与正式版流水线同法注入 `dist/assets/`。
+- `.github/workflows/release.yml`：`v*` tag 或手动 dispatch 触发，先跑 `cargo test --lib`，再并行构建 macOS aarch64 / macOS x86_64 / Windows x64 / Linux x64 / Linux ARM64 安装包（`tauri-action`），产出**草稿** release。Linux 两行固定 `ubuntu-22.04` / `ubuntu-22.04-arm`（不用 `ubuntu-latest`）：`deb` / `AppImage` 产物的 glibc 下限跟着 runner 走，24.04 编出来的包在老发行版上装不上；Linux 专属步骤先 apt 装 `libwebkit2gtk-4.1-dev` / `libgtk-3-dev` / `libayatana-appindicator3-dev` / `librsvg2-dev` / `libxdo-dev` / `libssl-dev` / `pkg-config` / `patchelf` / `libfuse2`，用 `if: runner.os == 'Linux'` 隔离，不影响 mac / Win 两行。`tauri-action` 按矩阵里的 `bundles` 传 `--bundles`，Linux 取 `deb,appimage`。
+- `.github/workflows/canary.yml`：推到 master 即触发，把 `canary` 标签强推到最新提交、在一个固定 prerelease 上滚动上传绿色版（macOS 两个 arch 的 `.app` zip、Windows 裸 exe zip、Linux x64 / ARM64 两个单文件 AppImage）。AppImage 的产物名带版本号，上传前复制成固定的 `MarkLock_Canary_Linux_x64.AppImage` / `MarkLock_Canary_Linux_ARM64.AppImage` 才能 `--clobber` 覆盖；`MARKLOCK_BUILD` 构建号与正式版流水线同法注入 `dist/assets/`。
 - `.github/workflows/release-win-offline.yml`：仅手动触发，用 `tauri.win-offline.conf.json` 覆盖 `webviewInstallMode: offlineInstaller`，产物改名后 `gh release upload --clobber` 挂到对应 tag。默认包用 `downloadBootstrapper`，安装时联网下载 1.8MB 引导器，**下载失败会 `Abort` 整个 NSIS 安装**（`installer.nsi:562-571`），所以完全断网的机器必须用离线包。离线包实际约 209MB（微软 x64 独立运行本体积 212MB，Tauri 文档里"+around 127MB"的说法偏旧），Gitee 附件单文件限 100MB，因此只在 GitHub 提供。
 - 版本号有**四处**：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 里 `[[package]] name = "marklock"` 那条。`tauri-action` 读 `tauri.conf.json`，那里漏改会静默打错 tag。
 
