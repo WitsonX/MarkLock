@@ -3,7 +3,7 @@
 **Encrypted Markdown viewer & editor** · local-first · zero upload
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
 [![Release](https://img.shields.io/github/v/release/WitsonX/MarkLock?label=release)](https://github.com/WitsonX/MarkLock/releases/latest)
 
 [简体中文](README.md) · **English**
@@ -30,7 +30,8 @@ Grab an installer from the [Latest Release](https://github.com/WitsonX/MarkLock/
 
 - The default Windows build is only 3.5MB (it downloads the WebView2 runtime while installing). If the machine has no WebView2 and can't reach Microsoft's CDN, use `*-setup-offline.exe` instead (about 209MB, no network needed). Windows 11 and updated Windows 10 already ship the runtime, so the default build is fine.
 - The offline build is GitHub-only (Gitee caps attachments at 100MB per file). On a Gitee machine, install the official [WebView2 runtime](https://go.microsoft.com/fwlink/?linkid=2124701) first, then use the small build.
-- **Portable builds**: want whatever is on `master` right now? Grab an unpacked build from the [canary release](https://github.com/WitsonX/MarkLock/releases/tag/canary) — a `.app` in a zip on macOS, a bare `MarkLock.exe` on Windows. Every push to `master` rebuilds it under the same file names, and the About card shows `Canary <commit>`. GitHub-only, and it tracks unreleased code — stick to the stable installer if you just want it to work.
+- **Linux**: shipped as `.deb` and `.AppImage`; `chmod +x` the AppImage first, and on systems without FUSE install `libfuse2` or run it with `--appimage-extract`. It renders through the system's own webkit2gtk-4.1, so Ubuntu 22.04 / Debian 12 and newer work out of the box. PDF export is not offered on Linux, and the global hotkey only works in X11 sessions.
+- **Portable builds**: want whatever is on `master` right now? Grab an unpacked build from the [canary release](https://github.com/WitsonX/MarkLock/releases/tag/canary) — a `.app` in a zip on macOS, a bare `MarkLock.exe` on Windows, a single-file `.AppImage` on Linux. Every push to `master` rebuilds it under the same file names, and the About card shows `Canary <commit>`. GitHub-only, and it tracks unreleased code — stick to the stable installer if you just want it to work.
 
 > Installers carry an ad-hoc signature only — they aren't notarized by Apple, so the first-launch "Apple cannot check it" prompt is expected. One-time bypass: click **Done**, then in **System Settings → Privacy & Security → Security** click **Open Anyway** and confirm with your password — the same location won't ask again (on some builds right-click → **Open** works too). If macOS says the app is **"damaged"**, it's an older build without a resource seal — run `xattr -dr com.apple.quarantine /Applications/MarkLock.app`. Windows binaries are unsigned too: click **More info → Run anyway** on SmartScreen.
 

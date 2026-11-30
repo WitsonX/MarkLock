@@ -267,7 +267,7 @@ MarkLock/
 │       └── assets.rs       # assets and file associations
 ├── scripts/                # gen-filetype-icons / gen-win-appicon / dev-vite.mjs
 ├── doc/                    # this document, ARCHITECTURE.md, ui-prototype/, screenshots/
-└── .github/workflows/      # release.yml (three platforms) / release-win-offline.yml (offline package)
+└── .github/workflows/      # release.yml (four platforms) / release-win-offline.yml (offline package) / canary.yml (portable builds)
 ```
 
 ## How Sticky Notes works
@@ -338,7 +338,8 @@ cargo check        # compile check
 
 ### Packaging and release
 
-- `.github/workflows/release.yml`: triggered by a `v*` tag or a manual dispatch; runs `cargo test --lib` first, then builds the macOS aarch64 / macOS x86_64 / Windows x64 installers in parallel (`tauri-action`) and produces a **draft** release.
+- `.github/workflows/release.yml`: triggered by a `v*` tag or a manual dispatch; runs `cargo test --lib` first, then builds the macOS aarch64 / macOS x86_64 / Windows x64 / Linux x64 installers in parallel (`tauri-action`) and produces a **draft** release. The Linux row pins `ubuntu-22.04` rather than `ubuntu-latest`: the glibc floor of the `deb` / `AppImage` artifacts follows the runner, so a 24.04 build won't install on older distros. A Linux-only step apt-installs `libwebkit2gtk-4.1-dev` / `libgtk-3-dev` / `libayatana-appindicator3-dev` / `librsvg2-dev` / `libxdo-dev` / `libssl-dev` / `pkg-config` / `patchelf` / `libfuse2`, gated by `if: runner.os == 'Linux'` so the mac / Win rows stay untouched; `tauri-action` passes each row's `bundles` through `--bundles`, and Linux uses `deb,appimage`.
+- `.github/workflows/canary.yml`: runs on every push to master, force-moves the `canary` tag onto the latest commit, and rolls portable builds onto one fixed prerelease (macOS `.app` zips for both archs, a bare Windows exe zip, a single-file Linux AppImage). The AppImage bundle name carries the version, so it is copied to the fixed `MarkLock_Canary_Linux_x64.AppImage` before `--clobber`; the `MARKLOCK_BUILD` stamp is injected into `dist/assets/` the same way as in the release pipeline.
 - `.github/workflows/release-win-offline.yml`: manual trigger only; `tauri.win-offline.conf.json` overrides `webviewInstallMode: offlineInstaller`, and the artifact is renamed and attached to the matching tag with `gh release upload --clobber`. The default package uses `downloadBootstrapper`, which downloads a 1.8MB bootstrapper at install time, and **a failed download aborts the whole NSIS install** (`installer.nsi:562-571`) — so a fully disconnected machine must use the offline package. The offline package actually weighs about 209MB (Microsoft's own x64 standalone runtime is 212MB; the "+around 127MB" figure in the Tauri docs is outdated), and Gitee caps a single attachment file at 100MB, so it is offered on GitHub only.
 - The version number lives in **four** places: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and the `[[package]] name = "marklock"` entry in `src-tauri/Cargo.lock`. `tauri-action` reads `tauri.conf.json`, so a miss there silently tags the wrong version.
 
